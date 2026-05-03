@@ -26,9 +26,9 @@ Orchestrates the complete lecture processing workflow:
 │ 4. CALIBRATE    Read style guide + reference example            │
 │ 5. SUMMARY      Create structured outline                       │
 │ 6. ATOMIC       Extract 12-18 notes (uses slide-descriptions)   │
-│ 7. MOC          Build Map of Content (4-6 sections, ≤15 nodes)  │
-│ 8. LINKS        Connect to existing vault notes                 │
-│ 9. VERIFY       Check consistency with style guide              │
+│ 7. VERIFY       Slide-verifier visual check + style checklist   │
+│ 8. MOC          Build Map of Content (4-6 sections, ≤15 nodes)  │
+│ 9. LINKS        Connect to existing vault notes                 │
 └─────────────────────────────────────────────────────────────────┘
 ```
 
@@ -203,13 +203,31 @@ Based on selection, chain the agents:
 - Show top 5-10 connection opportunities
 - Offer to add suggested links
 
-### Step 7: Consistency Verification
+### Step 7: Verification
+
+#### 7a. Slide Verification (`slide-verifier` agent)
+
+**Skip if:** webinar mode (no slides) OR no atomic notes have a non-empty `slides:` frontmatter.
+
+Otherwise, invoke the `slide-verifier` agent on the freshly-created atomic notes:
+
+- Agent uses **Haiku** to *visually* compare each linked slide image against the note's title + opening claim.
+- Three verdicts: `VERIFIED`, `PARTIAL`, `MISMATCH`.
+- For mismatches, the agent suggests replacements from `slide-descriptions.md`.
+- The user approves corrections (apply all / pick selectively / drop / skip).
+- The agent edits only the `slides:` frontmatter array and `## Slides` section — never the note body.
+
+**Why this exists:** the atomic-extractor matches slides by reading text descriptions only. The verifier closes the loop by *looking at the actual slide* and catching off-by-one picks, related-but-different slides, and stale-description errors that prevention rules cannot catch.
+
+**Token budget:** ~30k tokens for a typical 15-note lecture (Haiku, ~1k per check).
+
+#### 7b. Consistency Checklist
 
 Before reporting, verify outputs match style guide:
 
 - [ ] Atomic note count within **12-18** range
 - [ ] All atomic titles are statements (not topic labels)
-- [ ] **Slide assignments verified** (not guessed from transcript)
+- [ ] **Slide assignments verified by `slide-verifier`** (not just guessed from transcript) — or explicitly skipped (webinar mode)
 - [ ] **Slide links use full paths** (e.g., `![[AIL/Lecture 09/Folien Bilder/Slide_01.png]]`)
 - [ ] MOC has 4-6 sections with prose + tables
 - [ ] Mermaid diagram is simple (≤15 nodes, no subgraphs)
@@ -283,6 +301,7 @@ All atomic note titles must be **complete statements**, not topic labels.
 /lecture --skip-summary         # Atomic notes only
 /lecture --skip-moc             # No MOC creation
 /lecture --skip-links           # No link suggestions
+/lecture --skip-slide-verify    # Don't run slide-verifier in Step 7a
 /lecture --quick                # Summary only, no follow-up
 /lecture --no-preprocess        # Skip transcript cleaning
 /lecture --atomic-count 8-10    # Override atomic note target
@@ -329,6 +348,7 @@ This command orchestrates:
 - `/pdf-to-images` - Slide conversion
 - `transcript-summarizer` - Summary creation
 - `atomic-extractor` - Atomic note extraction
+- `slide-verifier` - Visual check of slide-to-note assignments (Haiku)
 - `moc-builder` - MOC creation (Mode 4)
 - `link-suggester` - Connection discovery
 
