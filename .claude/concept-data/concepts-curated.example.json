@@ -1,0 +1,13 @@
+[
+  {
+    "name": "Speech Recognition",
+    "aliases": ["ASR", "Automatic Speech Recognition"],
+    "covers": ["Word Error Rate"],
+    "courses": ["Course A"],
+    "n_notes": 2,
+    "notes": [
+      {"path": "Course A/Lecture 03/Atomic Notes/Speech recognition turns audio into a word sequence.md", "role": "central"},
+      {"path": "Course A/Lecture 04/Atomic Notes/Word error rate counts substitutions, insertions and deletions.md", "role": "mentioned"}
+    ]
+  }
+]

@@ -6,18 +6,30 @@ Transform lecture transcripts into structured knowledge using Claude Code.
 
 ## What It Does
 
-The `/lecture` command processes lecture transcripts through a complete pipeline:
+The `/lecture` command processes lecture transcripts through a complete pipeline. Note production
+turns one lecture into a summary, atomic notes and a Map of Content. The optional concept-wiki layer
+then folds those notes into one article per concept, shared across all lectures and courses, and
+updates existing articles instead of creating duplicates.
 
 ```
-┌─────────────────────────────────────────────────────────────────┐
-│ 1. SLIDES       Detect/convert PDF slides to images            │
-│ 2. DESCRIBE     Generate slide descriptions (efficient Haiku)  │
-│ 3. PREPROCESS   Clean transcript (remove filler, timestamps)   │
-│ 4. SUMMARY      Create structured outline (250-300 lines)      │
-│ 5. ATOMIC       Extract 12-18 concept notes                    │
-│ 6. MOC          Build Map of Content with Mermaid diagram      │
-│ 7. LINKS        Suggest connections to existing vault notes    │
-└─────────────────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────────┐
+│ NOTE PRODUCTION                                                    │
+│  1. SLIDES       Detect/convert PDF slides to images              │
+│  2. DESCRIBE     Generate slide descriptions (efficient Haiku)    │
+│  3. PREPROCESS   Clean transcript (remove filler, timestamps)     │
+│  4. CALIBRATE    Read style guide + reference example             │
+│  5. SUMMARY      Create structured outline (250-300 lines)        │
+│  6. ATOMIC       Extract 12-18 concept notes                      │
+│  7. VERIFY       Visual slide check + style checklist             │
+│  8. MOC          Build Map of Content with Mermaid diagram        │
+├──────────────────────────────────────────────────────────────────┤
+│ CONCEPT WIKI (optional)                                            │
+│  9. CONCEPT PASS Match new notes to existing concept pages;       │
+│                  update them, create only genuinely new ones      │
+│ 10. INLINE LINKS Link first concept mentions in the new notes     │
+│ 11. NAV REFRESH  Breadcrumbs, Related MOCs, course MOC, index     │
+│ 12. VALIDATE     No dead links, self-links or dead images         │
+└──────────────────────────────────────────────────────────────────┘
 ```
 
 ## Quick Start
@@ -69,7 +81,9 @@ Or from a lecture folder (auto-detects transcript):
 | `--skip-slides` | Don't detect/convert slides |
 | `--skip-summary` | Atomic notes only |
 | `--skip-moc` | No MOC creation |
-| `--skip-links` | No connection suggestions |
+| `--skip-links` | No inline concept links |
+| `--skip-slide-verify` | No visual slide check |
+| `--skip-concepts` | No concept-wiki update (automatic if no concept layer is set up) |
 | `--atomic-count 8-10` | Override atomic note count (default: 12-18) |
 
 ### Examples
@@ -101,6 +115,32 @@ Lecture 01/
     ├── Backpropagation enables efficient gradient computation.md
     └── ... (10-16 more concept notes)
 ```
+
+## Concept Wiki
+
+Atomic notes are written per lecture, but concepts recur across lectures and courses. The concept
+layer keeps one **concept page** per concept in `Concepts/`, written as a short Wikipedia-style
+article that synthesises every atomic note on that concept and places the relevant slides inline.
+
+- **Source of truth:** `.claude/concept-data/concepts-curated.json` lists each concept with its
+  aliases, the courses it appears in and its notes (each `central` or `mentioned`).
+- **Update, don't duplicate:** for every new lecture, Step 9 matches candidate concepts against
+  existing names and aliases (surface match, then meaning) and shows an UPDATE / CREATE plan for
+  approval. Existing pages are regenerated from all their notes, so they grow with each lecture.
+- **Articles:** `.claude/concept-data/article-recipe.md` is the specification Claude follows to
+  write or rewrite a concept page (lead definition, sections, inline slides with captions, sources).
+- **Scripts** (Python 3, standard library only; run from the wiki root):
+
+| Script | Purpose |
+|--------|---------|
+| `generate_pages.py --only "<Name>"` | Base page for a new concept (sources, slides, related concepts) |
+| `dedup_links.py apply "Concepts/<Name>.md"` | Keep only the first link to each concept in an article |
+| `inline_link.py apply` | Link the first mention of each concept in atomic notes |
+| `related_mocs.py apply` | Breadcrumb + Related MOCs (by shared concepts) on lecture MOCs |
+
+Setup: copy `.claude/concept-data/` to your wiki root, copy `courses.example.json` to
+`courses.json`, and create `concepts-curated.json` (schema in `concepts-curated.example.json`).
+Details are in `.claude/commands/lecture.md` under "Setting up the concept layer".
 
 ## Requirements
 
@@ -162,6 +202,7 @@ Default prefixes:
 | `transcript-summarizer` | Creates hierarchical outline summaries |
 | `atomic-extractor` | Extracts standalone concept notes |
 | `moc-builder` | Organizes notes into navigable structure |
+| `slide-verifier` | Visually checks that linked slides match each note (Haiku) |
 | `link-suggester` | Finds connections to existing vault content |
 
 ### Skills
